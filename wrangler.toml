@@ -5,7 +5,7 @@ workers_dev = true
 
 [vars]
 # Topik knowledge.sevima.com yang boleh ditampilkan (pisahkan dengan koma)
-TOPICS = "a-modul-akademik,m-feeder-dan-pddikti,changelog-modul-akademik,o-detail-produk-sevima-platform"
+TOPICS = "a-modul-akademik,m-feeder-dan-pddikti,changelog-modul-akademik"
 # Domain yang boleh memanggil Worker ini (CORS)
 ALLOWED_ORIGINS = "https://akademik.sisfo.iainpare.ac.id,https://www.iainpare.ac.id"
 
