@@ -17,6 +17,7 @@
  * Deploy: Workers & Pages > Create > Worker > tempel file ini > Deploy.
  * Variabel opsional (Settings > Variables):
  *   TOPICS          = a-modul-akademik,m-feeder-dan-pddikti,changelog-modul-akademik
+ * Istilah: "SIAKAD Cloud" -> "Sisfokampus", "SEVIMA Platform" -> "Sisfokampus IAIN Parepare", "SEVIMA" -> "IAIN Parepare"
  *   ALLOWED_ORIGINS = https://akademik.sisfo.iainpare.ac.id,https://www.iainpare.ac.id
  */
 
@@ -26,7 +27,6 @@ const DEFAULT_TOPICS = [
   'a-modul-akademik',
   'm-feeder-dan-pddikti',
   'changelog-modul-akademik',
-  'o-detail-produk-sevima-platform',
 ];
 
 const DEFAULT_ORIGINS = [
@@ -37,6 +37,20 @@ const DEFAULT_ORIGINS = [
 const TTL_INDEX = 6 * 3600;      // 6 jam
 const TTL_ARTICLE = 24 * 3600;   // 24 jam
 const TTL_STALE = 30 * 86400;    // cadangan 30 hari bila sumber gagal
+const CACHE_VER = 'v2';          // naikkan bila format/istilah berubah agar cache lama tidak dipakai
+
+/* Penyesuaian istilah untuk IAIN Parepare (hanya teks, bukan URL) */
+function rebrand(text) {
+  if (!text) return text;
+  return String(text)
+    .replace(/(?<![.\/@\w-])SIAKAD[\s-]*Cloud(?![.\w-])/gi, 'Sisfokampus')
+    .replace(/(?<![.\/@\w-])SEVIMA[\s-]*Platform(?![.\w-])/gi, 'Sisfokampus IAIN Parepare')
+    .replace(/(?<![.\/@\w-])SEVIMA(?![.\w])/gi, 'IAIN Parepare');
+}
+function rebrandHtml(html) {
+  // hanya ganti teks di antara tag, atribut (href/src) tidak disentuh
+  return String(html || '').replace(/>([^<]+)</g, (m, t) => '>' + rebrand(t) + '<');
+}
 
 export default {
   async fetch(request, env, ctx) {
@@ -124,7 +138,7 @@ async function fetchNextData(slug) {
 
 async function fetchHomeTopics() {
   const { pageProps } = await fetchNextData('');
-  return (pageProps.topics || []).map((t) => ({ slug: t.slug, name: t.name }));
+  return (pageProps.topics || []).map((t) => ({ slug: t.slug, name: rebrand(t.name) }));
 }
 
 async function fetchTopic(slug) {
@@ -133,10 +147,10 @@ async function fetchTopic(slug) {
   if (!t) throw new Error('Data topik tidak ditemukan');
   return {
     slug: t.slug,
-    name: t.name,
+    name: rebrand(t.name),
     sourceUrl: pageUrl,
     total: (t.articles || []).length,
-    articles: (t.articles || []).map((a) => ({ slug: a.slug, title: a.title })),
+    articles: (t.articles || []).map((a) => ({ slug: a.slug, title: rebrand(a.title) })),
     fetchedAt: new Date().toISOString(),
   };
 }
@@ -166,19 +180,19 @@ async function fetchArticle(slug) {
   const a = pageProps.article;
   if (!a) throw new Error('Data artikel tidak ditemukan');
   const topic = pageProps.articleTopic || null;
-  const html = await sanitize(a.content || '');
+  const html = rebrandHtml(await sanitize(a.content || ''));
   const list = topic?.articles || [];
   const idx = list.findIndex((x) => x.slug === a.slug);
   return {
     slug: a.slug,
-    title: a.title,
+    title: rebrand(a.title),
     html,
-    excerpt: (a.plainText || '').replace(/\s+/g, ' ').trim().slice(0, 220),
+    excerpt: rebrand((a.plainText || '').replace(/\s+/g, ' ').trim().slice(0, 220)),
     updatedAt: a.updatedAt ? new Date(a.updatedAt).toISOString() : null,
     sourceUrl: pageUrl,
-    topic: topic ? { slug: topic.slug, name: topic.name } : null,
-    prev: idx > 0 ? { slug: list[idx - 1].slug, title: list[idx - 1].title } : null,
-    next: idx >= 0 && idx < list.length - 1 ? { slug: list[idx + 1].slug, title: list[idx + 1].title } : null,
+    topic: topic ? { slug: topic.slug, name: rebrand(topic.name) } : null,
+    prev: idx > 0 ? { slug: list[idx - 1].slug, title: rebrand(list[idx - 1].title) } : null,
+    next: idx >= 0 && idx < list.length - 1 ? { slug: list[idx + 1].slug, title: rebrand(list[idx + 1].title) } : null,
     fetchedAt: new Date().toISOString(),
   };
 }
@@ -240,6 +254,7 @@ async function sanitize(html) {
 /* ------------------------------------------------------------------ */
 
 async function cached(ctx, key, ttl, producer) {
+  key = CACHE_VER + ':' + key;
   const cache = caches.default;
   const freshKey = new Request('https://cache.local/fresh/' + encodeURIComponent(key));
   const staleKey = new Request('https://cache.local/stale/' + encodeURIComponent(key));
