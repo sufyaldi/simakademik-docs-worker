@@ -5,9 +5,9 @@ workers_dev = true
 
 [vars]
 # Topik knowledge.sevima.com yang boleh ditampilkan (pisahkan dengan koma)
-TOPICS = "a-modul-akademik,m-feeder-dan-pddikti,changelog-modul-akademik"
+TOPICS = "a-modul-akademik,m-feeder-dan-pddikti,changelog-modul-akademik,g-modul-e-learning-edlink,changelog-modul-e-learning-edlink"
 # Domain yang boleh memanggil Worker ini (CORS)
-ALLOWED_ORIGINS = "https://akademik.sisfo.iainpare.ac.id,https://www.iainpare.ac.id"
+ALLOWED_ORIGINS = "https://akademik.sisfo.iainpare.ac.id,https://elearning.sisfo.iainpare.ac.id,https://www.iainpare.ac.id"
 
 # Opsional: pasang di domain sendiri, mis. https://akademik.sisfo.iainpare.ac.id/api/*
 # routes = [{ pattern = "api-akademik.iainpare.ac.id", custom_domain = true }]
