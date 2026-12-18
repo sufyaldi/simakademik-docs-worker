@@ -8,7 +8,7 @@
  *          4) cache di edge + cadangan "stale" bila SEVIMA sedang down
  *
  * Endpoint:
- *   GET /api/index              -> daftar topik yang diizinkan + daftar judul artikel (untuk menu & pencarian)
+ *   GET /api/index[?topics=a,b] -> daftar topik yang diizinkan + daftar judul artikel (untuk menu & pencarian)
  *   GET /api/topic/:slug        -> satu topik + artikelnya
  *   GET /api/article/:slug      -> isi artikel (HTML sudah dibersihkan)
  *   GET /api/search?q=kata      -> pencarian judul artikel di semua topik yang diizinkan
@@ -27,23 +27,27 @@ const DEFAULT_TOPICS = [
   'a-modul-akademik',
   'm-feeder-dan-pddikti',
   'changelog-modul-akademik',
+  'g-modul-e-learning-edlink',
+  'changelog-modul-e-learning-edlink',
 ];
 
 const DEFAULT_ORIGINS = [
   'https://akademik.sisfo.iainpare.ac.id',
+  'https://elearning.sisfo.iainpare.ac.id',
   'https://www.iainpare.ac.id',
 ];
 
 const TTL_INDEX = 6 * 3600;      // 6 jam
 const TTL_ARTICLE = 24 * 3600;   // 24 jam
 const TTL_STALE = 30 * 86400;    // cadangan 30 hari bila sumber gagal
-const CACHE_VER = 'v2';          // naikkan bila format/istilah berubah agar cache lama tidak dipakai
+const CACHE_VER = 'v3';          // naikkan bila format/istilah berubah agar cache lama tidak dipakai
 
 /* Penyesuaian istilah untuk IAIN Parepare (hanya teks, bukan URL) */
 function rebrand(text) {
   if (!text) return text;
   return String(text)
     .replace(/(?<![.\/@\w-])SIAKAD[\s-]*Cloud(?![.\w-])/gi, 'Sisfokampus')
+    .replace(/(?<![.\/@\w-])SIAKAD(?![.\w])/gi, 'Sisfokampus')
     .replace(/(?<![.\/@\w-])SEVIMA[\s-]*Platform(?![.\w-])/gi, 'Sisfokampus IAIN Parepare')
     .replace(/(?<![.\/@\w-])SEVIMA(?![.\w])/gi, 'IAIN Parepare');
 }
@@ -61,11 +65,13 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405, cors);
 
-    const topics = listEnv(env.TOPICS, DEFAULT_TOPICS);
+    const allTopics = listEnv(env.TOPICS, DEFAULT_TOPICS);
+    const wanted = listEnv(url.searchParams.get('topics'), []).filter((t) => allTopics.includes(t));
+    const topics = wanted.length ? wanted : allTopics; // dipakai /api/index & /api/search
     const path = url.pathname.replace(/\/+$/, '');
 
     try {
-      if (path === '/api/health') return json({ ok: true, source: SOURCE, topics }, 200, cors);
+      if (path === '/api/health') return json({ ok: true, source: SOURCE, topics: allTopics }, 200, cors);
 
       if (path === '/api/index') {
         const data = await cached(ctx, 'index:' + topics.join(','), TTL_INDEX, () => buildIndex(topics));
@@ -74,7 +80,7 @@ export default {
 
       if (path.startsWith('/api/topic/')) {
         const slug = cleanSlug(path.slice('/api/topic/'.length));
-        if (!topics.includes(slug)) return json({ error: 'Topik tidak tersedia' }, 404, cors);
+        if (!allTopics.includes(slug)) return json({ error: 'Topik tidak tersedia' }, 404, cors);
         const data = await cached(ctx, 'topic:' + slug, TTL_INDEX, () => fetchTopic(slug));
         return json(data, 200, cors, TTL_INDEX);
       }
@@ -83,7 +89,7 @@ export default {
         const slug = cleanSlug(path.slice('/api/article/'.length));
         const data = await cached(ctx, 'article:' + slug, TTL_ARTICLE, () => fetchArticle(slug));
         // Cegah Worker dipakai sebagai proxy umum: hanya artikel dari topik yang diizinkan
-        if (data.topic && !topics.includes(data.topic.slug)) {
+        if (data.topic && !allTopics.includes(data.topic.slug)) {
           return json({ error: 'Artikel di luar cakupan portal', source: data.sourceUrl }, 404, cors);
         }
         return json(data, 200, cors, TTL_ARTICLE);
