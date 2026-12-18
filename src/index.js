@@ -40,16 +40,16 @@ const DEFAULT_ORIGINS = [
 const TTL_INDEX = 6 * 3600;      // 6 jam
 const TTL_ARTICLE = 24 * 3600;   // 24 jam
 const TTL_STALE = 30 * 86400;    // cadangan 30 hari bila sumber gagal
-const CACHE_VER = 'v3';          // naikkan bila format/istilah berubah agar cache lama tidak dipakai
+const CACHE_VER = 'v4';          // naikkan bila format/istilah berubah agar cache lama tidak dipakai
 
 /* Penyesuaian istilah untuk IAIN Parepare (hanya teks, bukan URL) */
 function rebrand(text) {
   if (!text) return text;
   return String(text)
-    .replace(/(?<![.\/@\w-])SIAKAD[\s-]*Cloud(?![.\w-])/gi, 'Sisfokampus')
-    .replace(/(?<![.\/@\w-])SIAKAD(?![.\w])/gi, 'Sisfokampus')
-    .replace(/(?<![.\/@\w-])SEVIMA[\s-]*Platform(?![.\w-])/gi, 'Sisfokampus IAIN Parepare')
-    .replace(/(?<![.\/@\w-])SEVIMA(?![.\w])/gi, 'IAIN Parepare');
+    .replace(/(?<![.\/@\w-])SIAKAD[\s-]*Cloud(?![\w-]|\.\w)/gi, 'Sisfokampus')
+    .replace(/(?<![.\/@\w-])SIAKAD(?!\w|\.\w)/gi, 'Sisfokampus')
+    .replace(/(?<![.\/@\w-])SEVIMA[\s-]*Platform(?![\w-]|\.\w)/gi, 'Sisfokampus IAIN Parepare')
+    .replace(/(?<![.\/@\w-])SEVIMA(?!\w|\.\w)/gi, 'IAIN Parepare');
 }
 function rebrandHtml(html) {
   // hanya ganti teks di antara tag, atribut (href/src) tidak disentuh
